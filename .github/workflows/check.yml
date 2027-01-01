@@ -1,0 +1,13 @@
+name: Pashto text checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 pashto_nlp.py check
+      - run: python3 -m unittest test_nlp
