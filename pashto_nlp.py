@@ -1,4 +1,4 @@
-"""Offline Pashto pilot. Python 3.10+, no external packages.
+"""Offline Pashto text toolkit. Python 3.10+, no external packages.
 Run python pashto_nlp.py check or python pashto_nlp.py inspect "ستړی مه شې!"
 پروګرام اصلي متن نه بدلوي. د ژبې اټکل قطعي نه دی.
 """
@@ -35,6 +35,77 @@ def sentences(text):
 
 def tokens(text):
     return re.findall(r"[^\W_]+(?:[\u064b-\u065f\u200c\u200d]+[^\W_]*)*", text)
+
+
+# Offsets are Python Unicode code-point indices, end exclusive. Original text
+# is returned without normalization so a caller can map spans to source.
+_TOKEN_RE = re.compile(r"[^\W_]+(?:[\u064b-\u065f\u200c\u200d]+[^\W_]*)*")
+_SENTENCE_BREAK = re.compile(r"(?<=[؟!?۔…])\s*|(?<=\.)\s+|\n+")
+YEH_FORMS = frozenset("يیېۍئ")
+
+
+def _span(text, start, end):
+    return {"text": text[start:end], "start": start, "end": end}
+
+
+def token_spans(text):
+    """Spans using the existing tokenizer's exact token boundaries."""
+    return [_span(text, m.start(), m.end()) for m in _TOKEN_RE.finditer(text)]
+
+
+def sentence_spans(text):
+    """Sentence heuristic with original offsets; punctuation is preserved."""
+    spans = []
+    last = 0
+    for sep in list(_SENTENCE_BREAK.finditer(text)) + [None]:
+        end = sep.start() if sep is not None else len(text)
+        raw = text[last:end]
+        if raw.strip():
+            start = last + len(raw) - len(raw.lstrip())
+            stop = last + len(raw.rstrip())
+            spans.append(_span(text, start, stop))
+        if sep is not None:
+            last = sep.end()
+    return spans
+
+
+def script_annotations(text):
+    """Report script and special-character cues without inferring language."""
+    result = []
+    for i, ch in enumerate(text):
+        name = ud.name(ch, "UNNAMED")
+        category = ud.category(ch)
+        if ch in YEH_FORMS:
+            kind = "yeh"
+        elif ch in "\u200c\u200d":
+            kind = "joiner"
+        elif category == "Cf":
+            kind = "format"
+        elif ch in "كگـ":
+            kind = "orthographic-review"
+        elif category.startswith("M"):
+            kind = "combining-mark"
+        elif ch.isdecimal():
+            kind = "decimal-digit"
+        elif category.startswith("P"):
+            kind = "punctuation"
+        elif "ARABIC" in name and ch.isalpha():
+            kind = "Arabic-script"
+        elif "LATIN" in name and ch.isalpha():
+            kind = "Latin-script"
+        else:
+            continue
+        result.append({**_span(text, i, i + 1), "kind": kind,
+                       "codepoint": f"U+{ord(ch):04X}", "name": name})
+    return result
+
+
+def analyze(text):
+    """Additive API, leaving legacy inspect/tokenize results unchanged."""
+    return {"token_spans": token_spans(text),
+            "sentence_spans": sentence_spans(text),
+            "annotations": script_annotations(text),
+            "normalization": normalize(text)}
 
 
 def inspect(text):
@@ -87,6 +158,10 @@ class Pashto:
     tokenize = staticmethod(tokens)
     sentences = staticmethod(sentences)
     inspect = staticmethod(inspect)
+    token_spans = staticmethod(token_spans)
+    sentence_spans = staticmethod(sentence_spans)
+    analyze = staticmethod(analyze)
+    script_annotations = staticmethod(script_annotations)
     preview = staticmethod(normalize)
     restore = staticmethod(restore)
 
@@ -180,7 +255,7 @@ def prepare(manifest, target):
         if not stats["train"]["rows"]:
             raise ValueError("No training examples survived")
         report=dict(splits=stats,excluded=counts,unique_whitespace_forms=len(vocab),
-                    pipeline="0.2.0",unicode=ud.unidata_version)
+                    pipeline="0.3.0",unicode=ud.unidata_version)
         for name,obj in (("report",report),("sources",entries)):
             (root/(name+".json")).write_text(json.dumps(obj,ensure_ascii=False,indent=2),encoding="utf8")
         root.rename(target)
@@ -195,8 +270,10 @@ def main():
         check()
     elif len(sys.argv)==3 and sys.argv[1]=="inspect":
         print(json.dumps(inspect(sys.argv[2]),ensure_ascii=False))
+    elif len(sys.argv)==3 and sys.argv[1]=="analyze":
+        print(json.dumps(analyze(sys.argv[2]),ensure_ascii=False))
     else:
-        raise SystemExit("Use check | inspect TEXT | prepare MANIFEST NEW_FOLDER")
+        raise SystemExit("Use check | inspect TEXT | analyze TEXT | prepare MANIFEST NEW_FOLDER")
 
 
 if __name__=="__main__":
