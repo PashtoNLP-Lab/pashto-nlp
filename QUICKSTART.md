@@ -1,11 +1,11 @@
-# Pashto NLP toolkit 0.2.0
+# Pashto NLP toolkit 0.3.0
 [Lab on Hugging Face](https://huggingface.co/PashtoNLP-Lab) · [F-PAIDI](https://fidamuhammadkhan.github.io/f-paidi/)
 
-Private research preview. Python 3.10 or newer. Run in the repository root on the toolkit-v0.2 branch.
+Python 3.10 or newer. Run in the repository root.
 
 ```shell
 python -m pip install .
-python -m unittest -v test_nlp
+python -m unittest discover -v
 pashto-nlp check
 pashto-nlp inspect "زه پښتو لیکم."
 ```
@@ -20,6 +20,8 @@ record = nlp.preview("زه   پښتو لیکم.")
 print(record["preview"])
 assert nlp.restore(record) == "زه   پښتو لیکم."
 ```
+
+Use `nlp.token_spans(text)`, `nlp.sentence_spans(text)` and `nlp.script_annotations(text)` for original code-point offsets, or `pashto-nlp analyze TEXT` for JSON. The existing tokenization behavior is preserved.
 
 The preview retains raw text. Keep it private. A script cue cannot identify all Pashto or distinguish all Dari text. An und result means insufficient evidence. The five-form lookup illustrates the interface. Human evaluation is pending.
 
