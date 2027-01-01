@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "pashtonlp-lab"
+version = "0.2.0"
+requires-python = ">=3.10"
+description = "Pashto text inspection and reviewed JSONL corpus preparation"
+[project.scripts]
+pashto-nlp = "pashto_nlp:main"
+[tool.setuptools]
+py-modules = ["pashto_nlp"]
